@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "protected/**"
+    }
+  },
+  "rewrites": [
+    { "source": "/((?!_next|favicon\\.ico).*)", "destination": "/api" }
+  ]
+}

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Magic Link Login</title>
+  <style>
+    body { font-family: sans-serif; display:flex; justify-content:center; align-items:center; min-height:100vh; background:#f5f5f5; margin:0; }
+    .card { background:white; padding:2rem; border-radius:12px; box-shadow:0 4px 20px rgba(0,0,0,0.1); width:100%; max-width:380px; }
+    h2 { margin-top:0; }
+    input { width:100%; padding:10px 14px; border:1px solid #ddd; border-radius:8px; font-size:15px; box-sizing:border-box; margin-bottom:1rem; }
+    button { width:100%; padding:12px; background:#4f46e5; color:white; border:none; border-radius:8px; font-size:15px; cursor:pointer; }
+    button:disabled { background:#a5b4fc; cursor:not-allowed; }
+    #msg { margin-top:1rem; font-size:14px; color:#16a34a; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>🔗 Magic Link Login</h2>
+    <p>Enter your email and we'll send you a login link valid for 5 minutes.</p>
+    <input type="email" id="email" placeholder="you@example.com" />
+    <button id="btn" onclick="sendLink()">Send Magic Link</button>
+    <p id="msg"></p>
+  </div>
+  <script>
+    async function sendLink() {
+      const email = document.getElementById('email').value;
+      const btn = document.getElementById('btn');
+      const msg = document.getElementById('msg');
+
+      if (!email) { msg.style.color='red'; msg.textContent='Please enter your email.'; return; }
+
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+      msg.textContent = '';
+
+      const res = await fetch('/send-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      const data = await res.json();
+
+      msg.style.color = '#16a34a';
+      msg.textContent = data.message || data.error;
+      btn.disabled = false;
+      btn.textContent = 'Send Magic Link';
+    }
+  </script>
+</body>
+</html>
