@@ -19,17 +19,40 @@ const redisUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_U
 const redisToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 
 let store;
+let storeBackend;
 if (redisUrl && redisToken) {
   const { Redis } = require('@upstash/redis');
   const redis = new Redis({ url: redisUrl, token: redisToken });
+  storeBackend = 'redis';
   store = {
-    async put(key, ttlSec) { await redis.set(key, '1', { ex: ttlSec }); },
-    async has(key) { return (await redis.get(key)) !== null; },
-    async del(key) { await redis.del(key); },
+    async put(key, ttlSec) {
+      try {
+        await redis.set(key, '1', { ex: ttlSec });
+      } catch (e) {
+        console.error('[store] redis.set failed:', e.message);
+        throw e;
+      }
+    },
+    async has(key) {
+      try {
+        return (await redis.get(key)) !== null;
+      } catch (e) {
+        console.error('[store] redis.get failed:', e.message);
+        return false;
+      }
+    },
+    async del(key) {
+      try {
+        await redis.del(key);
+      } catch (e) {
+        console.error('[store] redis.del failed:', e.message);
+      }
+    },
   };
   console.log('[store] using Upstash Redis');
 } else {
   const map = new Map();
+  storeBackend = 'memory';
   store = {
     async put(key, ttlSec) { map.set(key, Date.now() + ttlSec * 1000); },
     async has(key) {
@@ -40,7 +63,11 @@ if (redisUrl && redisToken) {
     },
     async del(key) { map.delete(key); },
   };
-  console.log('[store] using in-memory map (no Redis env vars detected)');
+  if (process.env.VERCEL) {
+    console.error('[store] WARNING: running on Vercel without Redis env vars — tokens will be lost between function instances.');
+  } else {
+    console.log('[store] using in-memory map (no Redis env vars detected)');
+  }
 }
 
 // ─── Session helpers ─────────────────────────────────
@@ -150,6 +177,22 @@ app.post('/verify', async (req, res) => {
   await store.put(`session:${sid}`, SESSION_TTL_SEC);
   res.setHeader('Set-Cookie', `sid=${sid}; HttpOnly; Path=/; Max-Age=${SESSION_TTL_SEC}; SameSite=Lax`);
   res.redirect('/app');
+});
+
+// ─── Diagnostic: visit /healthz to verify env wiring ─────
+app.get('/healthz', (req, res) => {
+  res.json({
+    storeBackend,
+    env: {
+      hasEmailUser: !!process.env.EMAIL_USER,
+      hasEmailPass: !!process.env.EMAIL_PASS,
+      hasKvUrl: !!process.env.KV_REST_API_URL,
+      hasKvToken: !!process.env.KV_REST_API_TOKEN,
+      hasUpstashUrl: !!process.env.UPSTASH_REDIS_REST_URL,
+      hasUpstashToken: !!process.env.UPSTASH_REDIS_REST_TOKEN,
+      vercelEnv: process.env.VERCEL_ENV || null,
+    },
+  });
 });
 
 // ─── Route 3: Protected app page ──────────────────────
