@@ -138,6 +138,12 @@ app.post('/send-link', async (req, res) => {
 
 // ─── Route 2: Verify token (two-step to defeat email prefetchers) ─────
 app.get('/verify', async (req, res) => {
+  // If already logged in, skip the token dance — they're authenticated.
+  const sid = parseSid(req);
+  if (sid && (await store.has(`session:${sid}`))) {
+    return res.redirect('/app');
+  }
+
   const { token } = req.query;
   if (!token || !(await store.has(`token:${token}`))) {
     return res.redirect('/expired.html');
